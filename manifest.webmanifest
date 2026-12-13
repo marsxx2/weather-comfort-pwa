@@ -1,20 +1,14 @@
 {
-  "name": "هوازی | هواشناسی و آسایش حرارتی",
-  "short_name": "هوازی",
-  "description": "هواشناسی موقعیت مکانی و محاسبه AT، PMV و PPD",
+  "name": "هواشناسی و آسایش حرارتی",
+  "short_name": "هوا",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#07111f",
-  "theme_color": "#0b1728",
+  "background_color": "#0f2748",
+  "theme_color": "#0f2748",
   "icons": [
-    {
-      "src": "./icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }
