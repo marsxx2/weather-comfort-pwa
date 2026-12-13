@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>هواشناسی و آسایش حرارتی</title>
+<title>هواشناسی و دمای احساسی</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f2748">
 <link rel="manifest" href="manifest.webmanifest">
@@ -26,15 +26,15 @@ main{max-width:480px;margin:0 auto;display:grid;gap:14px}
 .val{font-size:1.6rem;font-weight:700}
 .sub{font-size:.8rem;color:var(--mut);margin-top:4px;line-height:1.7}
 .full{grid-column:1/-1}
-.scale{position:relative;height:10px;border-radius:6px;margin:14px 4px 6px;
- background:linear-gradient(90deg,#3b6fe0,#5ec2e8,#4cd38a,#f2d04a,#f08a3c,#e0453c)}
-.scale i{position:absolute;top:-5px;width:6px;height:20px;border-radius:3px;background:#fff;box-shadow:0 0 6px #000a;transition:left .5s}
-.lab{display:flex;justify-content:space-between;font-size:.7rem;color:var(--mut);direction:ltr}
-label{display:block;font-size:.85rem;margin-top:10px;color:var(--mut)}
-select,input[type=range]{width:100%;margin-top:4px}
-select{padding:8px;border-radius:10px;border:0;font-family:inherit}
-button{font-family:inherit;border:0;border-radius:12px;padding:12px;background:#fff;color:#0f2748;font-size:1rem;font-weight:700;width:100%;cursor:pointer}
+.row{display:flex;justify-content:space-between;align-items:baseline}
+.badge{font-weight:700;font-size:1rem}
+.scale{position:relative;height:12px;border-radius:7px;margin:22px 4px 0}
+.scale i{position:absolute;top:-6px;width:6px;height:24px;border-radius:3px;background:#fff;box-shadow:0 0 6px #000a;transition:left .6s}
+.ticks{position:relative;height:18px;margin:6px 4px 0;direction:ltr}
+.ticks span{position:absolute;transform:translateX(-50%);font-size:.62rem;color:var(--mut)}
+.ends{display:flex;justify-content:space-between;font-size:.75rem;color:var(--mut);margin-top:2px}
 .err{background:#e0453c55;padding:12px;border-radius:12px;text-align:center;display:none}
+button{font-family:inherit;border:0;border-radius:12px;padding:12px;background:#fff;color:#0f2748;font-size:1rem;font-weight:700;width:100%;cursor:pointer}
 .foot{font-size:.72rem;color:var(--mut);text-align:center;line-height:1.8}
 .spin{animation:spin 18s linear infinite;transform-origin:110px 80px}
 .fall{animation:fall 1s linear infinite}.fall:nth-child(2n){animation-delay:.3s}.fall:nth-child(3n){animation-delay:.6s}
@@ -60,25 +60,13 @@ button{font-family:inherit;border:0;border-radius:12px;padding:12px;background:#
   <div class="card"><h3>رطوبت نسبی</h3><div class="val" id="rh">--</div></div>
   <div class="card"><h3>سرعت باد</h3><div class="val" id="ws">--</div></div>
   <div class="card full">
-   <h3>دمای احساسی (فرمول استیدمن)</h3>
-   <div class="val" id="at">--</div>
-   <div class="sub" id="atsub"></div>
-  </div>
-  <div class="card full">
-   <h3>شاخص آسایش حرارتی (PMV / PPD)</h3>
-   <div style="display:flex;justify-content:space-between;align-items:baseline">
-    <div><span class="val" id="pmv">--</span> <span class="sub">PMV</span></div>
-    <div><span class="val" id="ppd">--</span> <span class="sub">PPD</span></div>
-   </div>
-   <div class="scale"><i id="mark" style="left:50%"></i></div>
-   <div class="lab"><span>-3</span><span>-2</span><span>-1</span><span>0</span><span>+1</span><span>+2</span><span>+3</span></div>
-   <div class="sub" id="pmvtxt" style="text-align:center;margin-top:8px"></div>
-   <label>محیط
-    <select id="env"><option value="out">بیرون (باد واقعی)</option><option value="in">داخل ساختمان (۰٫۱ m/s)</option></select>
-   </label>
-   <label>لباس: <b id="cloV">0.7</b> clo <input type="range" id="clo" min="0.3" max="2" step="0.1" value="0.7"></label>
-   <label>فعالیت: <b id="metV">1.2</b> met <input type="range" id="met" min="0.8" max="3" step="0.1" value="1.2"></label>
-   <div class="sub">دمای تابشی میانگین برابر دمای هوا فرض شده است.</div>
+   <h3>دمای احساسی (UTCI)</h3>
+   <div class="row"><div class="val" id="ft">--</div><div class="badge" id="cat"></div></div>
+   <div class="sub" id="ftsub"></div>
+   <div class="scale" id="scale"><i id="mark"></i></div>
+   <div class="ticks" id="ticks"></div>
+   <div class="ends"><span>🥶 سرد</span><span>گرم 🥵</span></div>
+   <div class="sub">دمای تابشی تخمینی بدن: <b id="tmrt">--</b></div>
   </div>
  </section>
  <button id="refresh">به‌روزرسانی</button>
@@ -131,48 +119,74 @@ const THEMES = {
   snow:['#8fb3d6','#4a6b8e'], storm:['#3a3f57','#14172a']
 };
 
-/* ---------- دمای احساسی استیدمن (BoM، بدون تابش) ---------- */
-function steadman(ta, rh, ws) {
-  const e = (rh / 100) * 6.105 * Math.exp(17.27 * ta / (237.7 + ta));
-  return ta + 0.33 * e - 0.70 * ws - 4.00;
+/*CALC*/
+/* ضرایب چندجمله‌ای مرجع UTCI (Bröde و همکاران، ۲۰۱۲) */
+const UTCI_T=[[1,1,0,0,0],[0.607562052,0,0,0,0],[-0.0227712343,1,0,0,0],[0.000806470249,2,0,0,0],[-0.000154271372,3,0,0,0],[-3.24651735e-06,4,0,0,0],[7.32602852e-08,5,0,0,0],[1.35959073e-09,6,0,0,0],[-2.2583652,0,1,0,0],[0.0880326035,1,1,0,0],[0.00216844454,2,1,0,0],[-1.53347087e-05,3,1,0,0],[-5.72983704e-07,4,1,0,0],[-2.55090145e-09,5,1,0,0],[-0.751269505,0,2,0,0],[-0.00408350271,1,2,0,0],[-5.21670675e-05,2,2,0,0],[1.94544667e-06,3,2,0,0],[1.14099531e-08,4,2,0,0],[0.158137256,0,3,0,0],[-6.57263143e-05,1,3,0,0],[2.22697524e-07,2,3,0,0],[-4.16117031e-08,3,3,0,0],[-0.0127762753,0,4,0,0],[9.66891875e-06,1,4,0,0],[2.52785852e-09,2,4,0,0],[0.000456306672,0,5,0,0],[-1.74202546e-07,1,5,0,0],[-5.91491269e-06,0,6,0,0],[0.398374029,0,0,1,0],[0.000183945314,1,0,1,0],[-0.00017375451,2,0,1,0],[-7.60781159e-07,3,0,1,0],[3.77830287e-08,4,0,1,0],[5.43079673e-10,5,0,1,0],[-0.0200518269,0,1,1,0],[0.000892859837,1,1,1,0],[3.45433048e-06,2,1,1,0],[-3.77925774e-07,3,1,1,0],[-1.69699377e-09,4,1,1,0],[0.000169992415,0,2,1,0],[-4.99204314e-05,1,2,1,0],[2.47417178e-07,2,2,1,0],[1.07596466e-08,3,2,1,0],[8.49242932e-05,0,3,1,0],[1.35191328e-06,1,3,1,0],[-6.21531254e-09,2,3,1,0],[-4.99410301e-06,0,4,1,0],[-1.89489258e-08,1,4,1,0],[8.15300114e-08,0,5,1,0],[0.00075504309,0,0,2,0],[-5.65095215e-05,1,0,2,0],[-4.52166564e-07,2,0,2,0],[2.46688878e-08,3,0,2,0],[2.42674348e-10,4,0,2,0],[0.00015454725,0,1,2,0],[5.2411097e-06,1,1,2,0],[-8.75874982e-08,2,1,2,0],[-1.50743064e-09,3,1,2,0],[-1.56236307e-05,0,2,2,0],[-1.33895614e-07,1,2,2,0],[2.49709824e-09,2,2,2,0],[6.51711721e-07,0,3,2,0],[1.94960053e-09,1,3,2,0],[-1.00361113e-08,0,4,2,0],[-1.21206673e-05,0,0,3,0],[-2.1820366e-07,1,0,3,0],[7.51269482e-09,2,0,3,0],[9.79063848e-11,3,0,3,0],[1.25006734e-06,0,1,3,0],[-1.81584736e-09,1,1,3,0],[-3.52197671e-10,2,1,3,0],[-3.3651463e-08,0,2,3,0],[1.35908359e-10,1,2,3,0],[4.1703262e-10,0,3,3,0],[-1.30369025e-09,0,0,4,0],[4.13908461e-10,1,0,4,0],[9.22652254e-12,2,0,4,0],[-5.08220384e-09,0,1,4,0],[-2.24730961e-11,1,1,4,0],[1.17139133e-10,0,2,4,0],[6.62154879e-10,0,0,5,0],[4.0386326e-13,1,0,5,0],[1.95087203e-12,0,1,5,0],[-4.73602469e-12,0,0,6,0],[5.12733497,0,0,0,1],[-0.312788561,1,0,0,1],[-0.0196701861,2,0,0,1],[0.00099969087,3,0,0,1],[9.51738512e-06,4,0,0,1],[-4.66426341e-07,5,0,0,1],[0.548050612,0,1,0,1],[-0.00330552823,1,1,0,1],[-0.0016411944,2,1,0,1],[-5.16670694e-06,3,1,0,1],[9.52692432e-07,4,1,0,1],[-0.0429223622,0,2,0,1],[0.00500845667,1,2,0,1],[1.00601257e-06,2,2,0,1],[-1.81748644e-06,3,2,0,1],[-0.00125813502,0,3,0,1],[-0.000179330391,1,3,0,1],[2.34994441e-06,2,3,0,1],[0.000129735808,0,4,0,1],[1.2906487e-06,1,4,0,1],[-2.28558686e-06,0,5,0,1],[-0.0369476348,0,0,1,1],[0.00162325322,1,0,1,1],[-3.1427968e-05,2,0,1,1],[2.59835559e-06,3,0,1,1],[-4.77136523e-08,4,0,1,1],[0.0086420339,0,1,1,1],[-0.000687405181,1,1,1,1],[-9.13863872e-06,2,1,1,1],[5.15916806e-07,3,1,1,1],[-3.59217476e-05,0,2,1,1],[3.28696511e-05,1,2,1,1],[-7.10542454e-07,2,2,1,1],[-1.243823e-05,0,3,1,1],[-7.385844e-09,1,3,1,1],[2.20609296e-07,0,4,1,1],[-0.00073246918,0,0,2,1],[-1.87381964e-05,1,0,2,1],[4.80925239e-06,2,0,2,1],[-8.7549204e-08,3,0,2,1],[2.7786293e-05,0,1,2,1],[-5.06004592e-06,1,1,2,1],[1.14325367e-07,2,1,2,1],[2.53016723e-06,0,2,2,1],[-1.72857035e-08,1,2,2,1],[-3.95079398e-08,0,3,2,1],[-3.59413173e-07,0,0,3,1],[7.04388046e-07,1,0,3,1],[-1.89309167e-08,2,0,3,1],[-4.79768731e-07,0,1,3,1],[7.96079978e-09,1,1,3,1],[1.62897058e-09,0,2,3,1],[3.94367674e-08,0,0,4,1],[-1.18566247e-09,1,0,4,1],[3.34678041e-10,0,1,4,1],[-1.15606447e-10,0,0,5,1],[-2.80626406,0,0,0,2],[0.548712484,1,0,0,2],[-0.0039942841,2,0,0,2],[-0.000954009191,3,0,0,2],[1.93090978e-05,4,0,0,2],[-0.308806365,0,1,0,2],[0.0116952364,1,1,0,2],[0.000495271903,2,1,0,2],[-1.90710882e-05,3,1,0,2],[0.00210787756,0,2,0,2],[-0.000698445738,1,2,0,2],[2.30109073e-05,2,2,0,2],[0.00041785659,0,3,0,2],[-1.27043871e-05,1,3,0,2],[-3.04620472e-06,0,4,0,2],[0.0514507424,0,0,1,2],[-0.00432510997,1,0,1,2],[8.99281156e-05,2,0,1,2],[-7.14663943e-07,3,0,1,2],[-0.000266016305,0,1,1,2],[0.000263789586,1,1,1,2],[-7.01199003e-06,2,1,1,2],[-0.000106823306,0,2,1,2],[3.61341136e-06,1,2,1,2],[2.29748967e-07,0,3,1,2],[0.000304788893,0,0,2,2],[-6.42070836e-05,1,0,2,2],[1.16257971e-06,2,0,2,2],[7.68023384e-06,0,1,2,2],[-5.47446896e-07,1,1,2,2],[-3.5993791e-08,0,2,2,2],[-4.36497725e-06,0,0,3,2],[1.68737969e-07,1,0,3,2],[2.67489271e-08,0,1,3,2],[3.23926897e-09,0,0,4,2],[-0.0353874123,0,0,0,3],[-0.22120119,1,0,0,3],[0.0155126038,2,0,0,3],[-0.000263917279,3,0,0,3],[0.0453433455,0,1,0,3],[-0.00432943862,1,1,0,3],[0.000145389826,2,1,0,3],[0.00021750861,0,2,0,3],[-6.66724702e-05,1,2,0,3],[3.3321714e-05,0,3,0,3],[-0.00226921615,0,0,1,3],[0.000380261982,1,0,1,3],[-5.45314314e-09,2,0,1,3],[-0.000796355448,0,1,1,3],[2.53458034e-05,1,1,1,3],[-6.31223658e-06,0,2,1,3],[0.000302122035,0,0,2,3],[-4.77403547e-06,1,0,2,3],[1.73825715e-06,0,1,2,3],[-4.09087898e-07,0,0,3,3],[0.614155345,0,0,0,4],[-0.0616755931,1,0,0,4],[0.00133374846,2,0,0,4],[0.00355375387,0,1,0,4],[-0.000513027851,1,1,0,4],[0.000102449757,0,2,0,4],[-0.00148526421,0,0,1,4],[-4.11469183e-05,1,0,1,4],[-6.80434415e-06,0,1,1,4],[-9.77675906e-06,0,0,2,4],[0.0882773108,0,0,0,5],[-0.00301859306,1,0,0,5],[0.00104452989,0,1,0,5],[0.000247090539,0,0,1,5],[0.00148348065,0,0,0,6]];
+function utciCalc(ta, tmrt, v, pa) {
+  const d = tmrt - ta;
+  let s = 0;
+  for (const [c, a, b, e, f] of UTCI_T) s += c * Math.pow(ta, a) * Math.pow(v, b) * Math.pow(d, e) * Math.pow(pa, f);
+  return s;
 }
+function esat(t) { // فشار بخار اشباع بر حسب hPa
+  const tk = t + 273.15, g = [-2836.5744,-6028.076559,19.54263612,-0.02737830188,0.000016261698,7.0229056e-10,-1.8680009e-13];
+  let s = 2.7150305 * Math.log(tk);
+  g.forEach((c, k) => s += c * Math.pow(tk, k - 2));
+  return Math.exp(s) * 0.01;
+}
+function solarElevation(ms, lat, lon) { // درجه
+  const R = Math.PI / 180, n = ms / 86400000 + 2440587.5 - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * R;
+  const lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * R, eps = (23.439 - 4e-7 * n) * R;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+  const ha = ((280.46061837 + 360.98564736629 * n + lon) * R) - ra;
+  return Math.asin(Math.sin(lat * R) * Math.sin(dec) + Math.cos(lat * R) * Math.cos(dec) * Math.cos(ha)) / R;
+}
+/* دمای تابشی میانگین برای فرد ایستاده (مدل ساده‌شدهٔ Thorsson) */
+function meanRadiant(ta, rh, cloud, ghi, dirH, dif, elev) {
+  const SB = 5.670374e-8, ak = 0.7, ep = 0.97, tk = ta + 273.15, R = Math.PI / 180;
+  const sinE = Math.sin(elev * R);
+  const idir = elev > 3 ? Math.min(dirH / sinE, 1100) : 0;
+  const fp = elev > 0 ? 0.308 * Math.cos(R * elev * (0.998 - elev * elev / 50000)) : 0;
+  const Sstr = ak * (0.5 * dif + 0.5 * 0.2 * ghi + fp * idir);
+  const e = rh / 100 * esat(ta), w = 46.5 * e / tk, c = cloud / 100;
+  const eClr = 1 - (1 + w) * Math.exp(-Math.sqrt(1.2 + 3 * w));
+  const Ld = (eClr * (1 - c) + 0.96 * c) * SB * Math.pow(tk, 4);
+  const Lu = 0.95 * SB * Math.pow(tk + 0.01 * ghi, 4);
+  const Lstr = ep * (0.5 * Ld + 0.5 * Lu);
+  const tr = Math.pow((Sstr + Lstr) / (ep * SB), 0.25) - 273.15;
+  return Math.max(ta - 30, Math.min(ta + 70, tr));
+}
+function feelsLike(ta, rh, wind, cloud, ghi, dirH, dif, elev) {
+  const tmrt = meanRadiant(ta, rh, cloud, ghi, dirH, dif, elev);
+  const t = Math.max(-50, Math.min(50, ta));
+  const v = Math.max(0.5, Math.min(17, wind));
+  const pa = Math.min(5, esat(ta) * rh / 100 / 10);
+  return {utci: utciCalc(t, Math.max(t - 30, Math.min(t + 70, tmrt)), v, pa), tmrt};
+}
+/*ENDCALC*/
 
-/* ---------- PMV / PPD (ISO 7730 - Fanger) ---------- */
-function pmvppd(ta, tr, v, rh, met, clo) {
-  const pa = rh * 10 * Math.exp(16.6536 - 4030.183 / (ta + 235));
-  const icl = 0.155 * clo, m = met * 58.15, mw = m;
-  const fcl = icl <= 0.078 ? 1 + 1.29 * icl : 1.05 + 0.645 * icl;
-  const hcf = 12.1 * Math.sqrt(v), taa = ta + 273, tra = tr + 273;
-  const tcla = taa + (35.5 - ta) / (3.5 * icl + 0.1);
-  const p1 = icl * fcl, p2 = p1 * 3.96, p3 = p1 * 100, p4 = p1 * taa;
-  const p5 = 308.7 - 0.028 * mw + p2 * Math.pow(tra / 100, 4);
-  let xn = tcla / 100, xf = tcla / 50, n = 0, hc = 0;
-  while (Math.abs(xn - xf) > 0.00015 && n++ < 150) {
-    xf = (xf + xn) / 2;
-    const hcn = 2.38 * Math.pow(Math.abs(100 * xf - taa), 0.25);
-    hc = Math.max(hcf, hcn);
-    xn = (p5 + p4 * hc - p2 * Math.pow(xf, 4)) / (100 + p3 * hc);
-  }
-  const tcl = 100 * xn - 273;
-  const hl1 = 3.05e-3 * (5733 - 6.99 * mw - pa);
-  const hl2 = mw > 58.15 ? 0.42 * (mw - 58.15) : 0;
-  const hl3 = 1.7e-5 * m * (5867 - pa);
-  const hl4 = 0.0014 * m * (34 - ta);
-  const hl5 = 3.96 * fcl * (Math.pow(xn, 4) - Math.pow(tra / 100, 4));
-  const hl6 = fcl * hc * (tcl - ta);
-  const ts = 0.303 * Math.exp(-0.036 * m) + 0.028;
-  const pmv = ts * (mw - hl1 - hl2 - hl3 - hl4 - hl5 - hl6);
-  const ppd = 100 - 95 * Math.exp(-0.03353 * Math.pow(pmv, 4) - 0.2179 * pmv * pmv);
-  return {pmv, ppd};
+/* ---------- طبقه‌بندی تنش حرارتی UTCI ---------- */
+const MIN = -45, MAX = 50;
+const CATS = [ // [حد بالا، نام، رنگ]
+  [-40, 'سرمای شدید', '#2b3a9e'], [-27, 'سرمای بسیار قوی', '#3b5fd6'], [-13, 'سرمای قوی', '#3f8ae0'],
+  [0, 'سرمای متوسط', '#5eb8e8'], [9, 'سرمای خفیف', '#8fdcdc'], [26, 'آسایش (بدون تنش)', '#4cd38a'],
+  [32, 'گرمای متوسط', '#f2d04a'], [38, 'گرمای قوی', '#f5a43c'], [46, 'گرمای بسیار قوی', '#ee6a3a'], [999, 'گرمای شدید', '#c8283c']
+];
+const pct = x => (Math.max(MIN, Math.min(MAX, x)) - MIN) / (MAX - MIN) * 100;
+function buildScale() {
+  let lo = MIN, stops = [];
+  CATS.forEach(([hi, , col]) => { const h = Math.min(hi, MAX); stops.push(`${col} ${pct((lo + h) / 2).toFixed(1)}%`); lo = h; });
+  $('scale').style.background = `linear-gradient(90deg,${stops.join(',')})`;
+  $('ticks').innerHTML = [-40,-27,-13,0,9,26,32,38,46].map(t => `<span style="left:${pct(t)}%">${fa(t)}</span>`).join('');
 }
-const PMV_TXT = {'-3':'خیلی سرد','-2':'سرد','-1':'کمی خنک','0':'خنثی (آسایش)','1':'کمی گرم','2':'گرم','3':'داغ'};
+const catOf = u => CATS.find(c => u < c[0]);
 
 /* ---------- نمایش ---------- */
 function render() {
   if (!DATA) return;
   const {t, rh, ws, code, day, city, time} = DATA;
-  const [k, label] = cond(code, day);
-  const th = THEMES[k];
+  const [k, label] = cond(code, day), th = THEMES[k];
   document.documentElement.style.setProperty('--bg1', th[0]);
   document.documentElement.style.setProperty('--bg2', th[1]);
   document.querySelector('meta[name=theme-color]').content = th[1];
@@ -183,42 +197,38 @@ function render() {
   $('rh').textContent = fa(rh) + '٪';
   $('ws').textContent = fa(ws, 1) + ' m/s';
 
-  const at = steadman(t, rh, ws);
-  $('at').textContent = fa(at, 1) + '°C';
-  const d = at - t;
-  $('atsub').textContent = `${Math.abs(d) < 0.5 ? 'تقریباً برابر دمای هوا' : d > 0 ? fa(d, 1) + ' درجه گرم‌تر از دمای واقعی' : fa(-d, 1) + ' درجه سردتر از دمای واقعی'}`;
-
-  const clo = +$('clo').value, met = +$('met').value;
-  $('cloV').textContent = fa(clo, 1); $('metV').textContent = fa(met, 1);
-  const v = $('env').value === 'in' ? 0.1 : Math.max(ws, 0.1);
-  const {pmv, ppd} = pmvppd(t, t, v, rh, met, clo);
-  $('pmv').textContent = (pmv > 0 ? '+' : '') + fa(pmv, 2);
-  $('ppd').textContent = fa(ppd, 0) + '٪';
-  const c = Math.max(-3, Math.min(3, pmv));
-  $('mark').style.left = `calc(${(c + 3) / 6 * 100}% - 3px)`;
-  $('pmvtxt').textContent = PMV_TXT[Math.round(c)] + (Math.abs(pmv) > 3 ? ' (خارج از بازهٔ معتبر)' : '');
+  const r = feelsLike(t, rh, ws, DATA.cloud, DATA.ghi, DATA.dir, DATA.dif, DATA.elev);
+  const c = catOf(r.utci);
+  $('ft').textContent = fa(r.utci, 1) + '°';
+  $('cat').textContent = c[1]; $('cat').style.color = c[2];
+  const d = r.utci - t;
+  $('ftsub').textContent = Math.abs(d) < 0.5 ? 'تقریباً برابر دمای واقعی' : `${fa(Math.abs(d), 1)} درجه ${d > 0 ? 'گرم‌تر' : 'سردتر'} از دمای واقعی احساس می‌شود`;
+  $('mark').style.left = `calc(${pct(r.utci)}% - 3px)`;
+  $('tmrt').textContent = fa(r.tmrt, 1) + '°';
   $('foot').innerHTML = 'منبع: Open-Meteo · ' + (time ? 'آخرین به‌روزرسانی: ' + new Date(time).toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}) : '') +
-    '<br>PMV برای محیط‌های داخلی طراحی شده؛ برای فضای باز فقط تخمینی است.';
+    '<br>دمای احساسی با شاخص UTCI و تخمین تابش خورشید و ابرناکی محاسبه شده است (فرد ایستاده، لباس معمولی).';
 }
 
 function showErr(msg) { const e = $('err'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
 
 async function load(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day&wind_speed_unit=ms&timezone=auto`;
+    `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day,cloud_cover,shortwave_radiation,direct_radiation,diffuse_radiation` +
+    `&wind_speed_unit=ms&timezone=auto`;
   try {
-    const r = await (await fetch(url)).json();
-    const c = r.current;
-    DATA = {t: c.temperature_2m, rh: c.relative_humidity_2m, ws: c.wind_speed_10m, code: c.weather_code, day: !!c.is_day, time: c.time, city: DATA?.city, lat, lon};
-    render();
-    showErr('');
+    const r = await (await fetch(url)).json(), c = r.current;
+    const utcMs = Date.parse(c.time + ':00Z') - (r.utc_offset_seconds || 0) * 1000;
+    DATA = {t: c.temperature_2m, rh: c.relative_humidity_2m, ws: c.wind_speed_10m, code: c.weather_code, day: !!c.is_day, time: c.time,
+      cloud: c.cloud_cover ?? 50, ghi: c.shortwave_radiation ?? 0, dir: c.direct_radiation ?? 0, dif: c.diffuse_radiation ?? 0,
+      elev: solarElevation(utcMs, lat, lon), city: DATA?.city, lat, lon};
+    render(); showErr('');
     try {
       const g = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=fa`)).json();
       DATA.city = g.city || g.locality || g.principalSubdivision || ''; render();
     } catch {}
-    localStorage.setItem('last', JSON.stringify(DATA));
+    localStorage.setItem('last2', JSON.stringify(DATA));
   } catch (e) {
-    const last = localStorage.getItem('last');
+    const last = localStorage.getItem('last2');
     if (last) { DATA = JSON.parse(last); render(); showErr('اینترنت در دسترس نیست؛ آخرین داده‌های ذخیره‌شده نمایش داده می‌شود.'); }
     else showErr('دریافت اطلاعات هواشناسی ناموفق بود.');
   }
@@ -231,13 +241,13 @@ function locate() {
     p => load(p.coords.latitude, p.coords.longitude),
     err => {
       showErr(err.code === 1 ? 'دسترسی به موقعیت مکانی داده نشد. لطفاً در تنظیمات مرورگر اجازه دهید.' : 'دریافت موقعیت ناموفق بود.');
-      const last = localStorage.getItem('last'); if (last) { DATA = JSON.parse(last); render(); }
+      const last = localStorage.getItem('last2'); if (last) { DATA = JSON.parse(last); render(); }
     },
     {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000}
   );
 }
 
-['env','clo','met'].forEach(id => $(id).addEventListener('input', render));
+buildScale();
 $('refresh').onclick = locate;
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && Date.now() - new Date(DATA.time) > 15*60*1000) locate(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
