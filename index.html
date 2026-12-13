@@ -36,6 +36,19 @@ main{max-width:480px;margin:0 auto;display:grid;gap:14px}
 .err{background:#e0453c55;padding:12px;border-radius:12px;text-align:center;display:none}
 button{font-family:inherit;border:0;border-radius:12px;padding:12px;background:#fff;color:#0f2748;font-size:1rem;font-weight:700;width:100%;cursor:pointer}
 .foot{font-size:.72rem;color:var(--mut);text-align:center;line-height:1.8}
+.loc{position:relative}
+.searchrow{display:flex;gap:8px}
+.searchrow input{flex:1;min-width:0;border:0;border-radius:12px;padding:12px 14px;font-family:inherit;font-size:1rem;background:rgba(255,255,255,.92);color:#0f2748}
+.searchrow button{width:48px;flex:none;padding:0;font-size:1.3rem}
+#sug{list-style:none;padding:0;position:absolute;z-index:5;inset-inline:0;top:52px;background:#fff;color:#0f2748;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px #0006}
+#sug:empty{display:none}
+#sug li{padding:10px 14px;border-bottom:1px solid #0001;cursor:pointer}
+#sug li small{display:block;color:#667;font-size:.75rem}
+#sug li.none{color:#667;cursor:default}
+.mode{font-size:.75rem;color:var(--mut);text-align:center;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip{width:auto;padding:8px 12px;border-radius:20px;font-size:.85rem;font-weight:400;background:rgba(255,255,255,.18);color:#fff}
+.chip.on{background:#fff;color:#0f2748;font-weight:700}
 .spin{animation:spin 18s linear infinite;transform-origin:110px 80px}
 .fall{animation:fall 1s linear infinite}.fall:nth-child(2n){animation-delay:.3s}.fall:nth-child(3n){animation-delay:.6s}
 .float{animation:fl 6s ease-in-out infinite}
@@ -49,6 +62,11 @@ button{font-family:inherit;border:0;border-radius:12px;padding:12px;background:#
 <body>
 <main>
  <div class="err" id="err"></div>
+ <section class="loc">
+  <div class="searchrow"><input id="q" type="search" placeholder="جستجوی شهر یا مکان…" autocomplete="off"><button id="gps" title="استفاده از موقعیت من">📍</button></div>
+  <ul id="sug"></ul>
+  <div class="mode" id="mode"></div>
+ </section>
  <section class="hero">
   <div class="city" id="city">در حال دریافت موقعیت…</div>
   <div id="icon"></div>
@@ -60,13 +78,19 @@ button{font-family:inherit;border:0;border-radius:12px;padding:12px;background:#
   <div class="card"><h3>رطوبت نسبی</h3><div class="val" id="rh">--</div></div>
   <div class="card"><h3>سرعت باد</h3><div class="val" id="ws">--</div></div>
   <div class="card full">
-   <h3>دمای احساسی (UTCI)</h3>
+   <h3>وضعیت فرد (فعالیت)</h3><div class="chips" id="chipsA"></div>
+   <h3 style="margin-top:14px">لباس</h3><div class="chips" id="chipsC"></div>
+   <div class="sub" id="pdesc" style="margin-top:10px"></div>
+  </div>
+  <div class="card full">
+   <h3>دمای احساسی برای وضعیت انتخابی</h3>
    <div class="row"><div class="val" id="ft">--</div><div class="badge" id="cat"></div></div>
    <div class="sub" id="ftsub"></div>
    <div class="scale" id="scale"><i id="mark"></i></div>
    <div class="ticks" id="ticks"></div>
    <div class="ends"><span>🥶 سرد</span><span>گرم 🥵</span></div>
-   <div class="sub">دمای تابشی تخمینی بدن: <b id="tmrt">--</b></div>
+   <div class="row" style="margin-top:10px"><span class="sub">PMV: <b id="pmv">--</b></span><span class="sub">درصد ناراضی (PPD): <b id="ppd">--</b></span></div>
+   <div class="sub">UTCI (فرد مرجع): <b id="utci">--</b> · دمای تابشی تخمینی: <b id="tmrt">--</b></div>
   </div>
  </section>
  <button id="refresh">به‌روزرسانی</button>
@@ -164,29 +188,88 @@ function feelsLike(ta, rh, wind, cloud, ghi, dirH, dif, elev) {
   const pa = Math.min(5, esat(ta) * rh / 100 / 10);
   return {utci: utciCalc(t, Math.max(t - 30, Math.min(t + 70, tmrt)), v, pa), tmrt};
 }
+
+/* PMV / PPD (ISO 7730 - Fanger) */
+function pmvppd(ta, tr, v, rh, met, clo) {
+  const pa = rh * 10 * Math.exp(16.6536 - 4030.183 / (ta + 235));
+  const icl = 0.155 * clo, m = met * 58.15, mw = m;
+  const fcl = icl <= 0.078 ? 1 + 1.29 * icl : 1.05 + 0.645 * icl;
+  const hcf = 12.1 * Math.sqrt(v), taa = ta + 273, tra = tr + 273;
+  const tcla = taa + (35.5 - ta) / (3.5 * icl + 0.1);
+  const p1 = icl * fcl, p2 = p1 * 3.96, p3 = p1 * 100, p4 = p1 * taa;
+  const p5 = 308.7 - 0.028 * mw + p2 * Math.pow(tra / 100, 4);
+  let xn = tcla / 100, xf = tcla / 50, n = 0, hc = 0;
+  while (Math.abs(xn - xf) > 0.00015 && n++ < 150) {
+    xf = (xf + xn) / 2;
+    hc = Math.max(hcf, 2.38 * Math.pow(Math.abs(100 * xf - taa), 0.25));
+    xn = (p5 + p4 * hc - p2 * Math.pow(xf, 4)) / (100 + p3 * hc);
+  }
+  const tcl = 100 * xn - 273;
+  const hl1 = 3.05e-3 * (5733 - 6.99 * mw - pa), hl2 = mw > 58.15 ? 0.42 * (mw - 58.15) : 0;
+  const hl3 = 1.7e-5 * m * (5867 - pa), hl4 = 0.0014 * m * (34 - ta);
+  const hl5 = 3.96 * fcl * (Math.pow(xn, 4) - Math.pow(tra / 100, 4)), hl6 = fcl * hc * (tcl - ta);
+  const ts = 0.303 * Math.exp(-0.036 * m) + 0.028;
+  const pmv = ts * (mw - hl1 - hl2 - hl3 - hl4 - hl5 - hl6);
+  return {pmv, ppd: 100 - 95 * Math.exp(-0.03353 * Math.pow(pmv, 4) - 0.2179 * pmv * pmv)};
+}
+/* PMV فضای باز برای وضعیت فرد + دمای معادل (دمای هوای آرام با رطوبت ۵۰٪ که همان احساس را می‌دهد) */
+function comfort(ta, tmrt, ws, rh, p) {
+  const extra = Math.max(0, 0.3 * (p.met - 1));          // سرعت نسبی هوا ناشی از حرکت
+  const v = Math.max(0.1, 0.6 * ws + extra);              // باد ۱۰ متری -> سطح عابر پیاده
+  const act = pmvppd(ta, tmrt, v, rh, p.met, p.clo);
+  let lo = -60, hi = 70;
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2;
+    (pmvppd(mid, mid, 0.1 + extra, 50, p.met, p.clo).pmv < act.pmv) ? lo = mid : hi = mid;
+  }
+  return {pmv: act.pmv, ppd: act.ppd, teq: (lo + hi) / 2};
+}
 /*ENDCALC*/
 
-/* ---------- طبقه‌بندی تنش حرارتی UTCI ---------- */
-const MIN = -45, MAX = 50;
-const CATS = [ // [حد بالا، نام، رنگ]
-  [-40, 'سرمای شدید', '#2b3a9e'], [-27, 'سرمای بسیار قوی', '#3b5fd6'], [-13, 'سرمای قوی', '#3f8ae0'],
-  [0, 'سرمای متوسط', '#5eb8e8'], [9, 'سرمای خفیف', '#8fdcdc'], [26, 'آسایش (بدون تنش)', '#4cd38a'],
-  [32, 'گرمای متوسط', '#f2d04a'], [38, 'گرمای قوی', '#f5a43c'], [46, 'گرمای بسیار قوی', '#ee6a3a'], [999, 'گرمای شدید', '#c8283c']
+/* ---------- وضعیت فرد (فعالیت) و لباس؛ دو انتخاب مستقل ---------- */
+const ACTS = [
+  {e:'🛌', n:'استراحت',        met:0.8},
+  {e:'🪑', n:'نشسته',          met:1.0},
+  {e:'🧍', n:'ایستاده',        met:1.2},
+  {e:'🚶', n:'پیاده‌روی آرام', met:2.0},
+  {e:'🚶‍♂️', n:'پیاده‌روی تند',  met:3.0},
+  {e:'🚴', n:'دوچرخه / ورزش سبک', met:4.5},
+  {e:'🏃', n:'دویدن',          met:6.0}
 ];
-const pct = x => (Math.max(MIN, Math.min(MAX, x)) - MIN) / (MAX - MIN) * 100;
+const CLOTHES = [
+  {e:'🩳', n:'خیلی سبک (شورت، تی‌شرت)',      clo:0.3},
+  {e:'👕', n:'تابستانی',                       clo:0.5},
+  {e:'👔', n:'سبک (پیراهن، شلوار نازک)',       clo:0.7},
+  {e:'👖', n:'معمولی (ژاکت نازک)',             clo:1.0},
+  {e:'🧶', n:'پاییزی (کت یا کاپشن سبک)',       clo:1.5},
+  {e:'🧥', n:'زمستانی (پالتو)',                clo:2.0},
+  {e:'🧣', n:'خیلی ضخیم (لباس کوهستان)',       clo:2.5}
+];
+const pick = (k, n, d) => { const v = parseInt(localStorage.getItem(k)); return v >= 0 && v < n ? v : d; };
+let iA = pick('act', ACTS.length, 2), iC = pick('clo', CLOTHES.length, 2);
+
+/* ---------- مقیاس PMV ---------- */
+const SC = [[-3,'#2b3a9e','خیلی سرد'],[-2,'#3f8ae0','سرد'],[-1,'#8fdcdc','کمی خنک'],[0,'#4cd38a','خنثی (آسایش)'],[1,'#f2d04a','کمی گرم'],[2,'#ee8a3a','گرم'],[3,'#c8283c','داغ']];
+const pp = x => (Math.max(-3, Math.min(3, x)) + 3) / 6 * 100;
 function buildScale() {
-  let lo = MIN, stops = [];
-  CATS.forEach(([hi, , col]) => { const h = Math.min(hi, MAX); stops.push(`${col} ${pct((lo + h) / 2).toFixed(1)}%`); lo = h; });
-  $('scale').style.background = `linear-gradient(90deg,${stops.join(',')})`;
-  $('ticks').innerHTML = [-40,-27,-13,0,9,26,32,38,46].map(t => `<span style="left:${pct(t)}%">${fa(t)}</span>`).join('');
+  $('scale').style.background = `linear-gradient(90deg,${SC.map(c => c[1] + ' ' + pp(c[0]).toFixed(1) + '%').join(',')})`;
+  $('ticks').innerHTML = SC.map(c => `<span style="left:${pp(c[0])}%">${c[0] > 0 ? '+' : ''}${fa(c[0])}</span>`).join('');
+  [['chipsA', ACTS, 'act', i => iA = i], ['chipsC', CLOTHES, 'clo', i => iC = i]].forEach(([id, list, key, set]) => {
+    $(id).innerHTML = '';
+    list.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.textContent = p.e + ' ' + p.n;
+      b.onclick = () => { set(i); localStorage.setItem(key, i); render(); };
+      $(id).appendChild(b);
+    });
+  });
 }
-const catOf = u => CATS.find(c => u < c[0]);
 
 /* ---------- نمایش ---------- */
 function render() {
   if (!DATA) return;
   const {t, rh, ws, code, day, city, time} = DATA;
-  const [k, label] = cond(code, day), th = THEMES[k];
+  const [k, label] = cond(code, day), th = THEMES[k], P = {met: ACTS[iA].met, clo: CLOTHES[iC].clo};
   document.documentElement.style.setProperty('--bg1', th[0]);
   document.documentElement.style.setProperty('--bg2', th[1]);
   document.querySelector('meta[name=theme-color]').content = th[1];
@@ -197,21 +280,31 @@ function render() {
   $('rh').textContent = fa(rh) + '٪';
   $('ws').textContent = fa(ws, 1) + ' m/s';
 
+  [...$('chipsA').children].forEach((b, i) => b.classList.toggle('on', i === iA));
+  [...$('chipsC').children].forEach((b, i) => b.classList.toggle('on', i === iC));
+  $('pdesc').textContent = `فعالیت ${fa(P.met, 1)} met · لباس ${fa(P.clo, 1)} clo`;
+
   const r = feelsLike(t, rh, ws, DATA.cloud, DATA.ghi, DATA.dir, DATA.dif, DATA.elev);
-  const c = catOf(r.utci);
-  $('ft').textContent = fa(r.utci, 1) + '°';
-  $('cat').textContent = c[1]; $('cat').style.color = c[2];
-  const d = r.utci - t;
+  const c = comfort(t, r.tmrt, ws, rh, P);
+  const ci = Math.round(Math.max(-3, Math.min(3, c.pmv))), sc = SC[ci + 3];
+  $('ft').textContent = fa(c.teq, 1) + '°';
+  $('cat').textContent = sc[2]; $('cat').style.color = sc[1];
+  const d = c.teq - t;
   $('ftsub').textContent = Math.abs(d) < 0.5 ? 'تقریباً برابر دمای واقعی' : `${fa(Math.abs(d), 1)} درجه ${d > 0 ? 'گرم‌تر' : 'سردتر'} از دمای واقعی احساس می‌شود`;
-  $('mark').style.left = `calc(${pct(r.utci)}% - 3px)`;
+  $('mark').style.left = `calc(${pp(c.pmv)}% - 3px)`;
+  $('pmv').textContent = (c.pmv > 0 ? '+' : '') + fa(c.pmv, 1) + (Math.abs(c.pmv) > 3 ? ' (فراتر از مقیاس)' : '');
+  $('ppd').textContent = fa(c.ppd, 0) + '٪';
+  $('utci').textContent = fa(r.utci, 1) + '°';
   $('tmrt').textContent = fa(r.tmrt, 1) + '°';
   $('foot').innerHTML = 'منبع: Open-Meteo · ' + (time ? 'آخرین به‌روزرسانی: ' + new Date(time).toLocaleTimeString('fa-IR', {hour:'2-digit', minute:'2-digit'}) : '') +
-    '<br>دمای احساسی با شاخص UTCI و تخمین تابش خورشید و ابرناکی محاسبه شده است (فرد ایستاده، لباس معمولی).';
+    '<br>دمای احساسی = دمای هوای آرام (رطوبت ۵۰٪) که برای همین فرد و لباس همان احساس را می‌دهد؛ با PMV و تابش، باد و رطوبت واقعی محاسبه شده است. ' +
+    'UTCI برای «فرد مرجع» (پیاده‌روی، لباس تطبیقی) است. مدل PMV در شرایط بسیار سرد و گرم فقط تخمینی است.';
 }
 
 function showErr(msg) { const e = $('err'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
 
-async function load(lat, lon) {
+/* ---------- دریافت داده ---------- */
+async function load(lat, lon, name) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day,cloud_cover,shortwave_radiation,direct_radiation,diffuse_radiation` +
     `&wind_speed_unit=ms&timezone=auto`;
@@ -220,38 +313,69 @@ async function load(lat, lon) {
     const utcMs = Date.parse(c.time + ':00Z') - (r.utc_offset_seconds || 0) * 1000;
     DATA = {t: c.temperature_2m, rh: c.relative_humidity_2m, ws: c.wind_speed_10m, code: c.weather_code, day: !!c.is_day, time: c.time,
       cloud: c.cloud_cover ?? 50, ghi: c.shortwave_radiation ?? 0, dir: c.direct_radiation ?? 0, dif: c.diffuse_radiation ?? 0,
-      elev: solarElevation(utcMs, lat, lon), city: DATA?.city, lat, lon};
+      elev: solarElevation(utcMs, lat, lon), city: name || '', lat, lon};
     render(); showErr('');
-    try {
-      const g = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=fa`)).json();
-      DATA.city = g.city || g.locality || g.principalSubdivision || ''; render();
-    } catch {}
-    localStorage.setItem('last2', JSON.stringify(DATA));
+    if (!name) {
+      try {
+        const g = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=fa`)).json();
+        DATA.city = g.city || g.locality || g.principalSubdivision || ''; render();
+      } catch {}
+    }
+    localStorage.setItem('last3', JSON.stringify(DATA));
   } catch (e) {
-    const last = localStorage.getItem('last2');
+    const last = localStorage.getItem('last3');
     if (last) { DATA = JSON.parse(last); render(); showErr('اینترنت در دسترس نیست؛ آخرین داده‌های ذخیره‌شده نمایش داده می‌شود.'); }
     else showErr('دریافت اطلاعات هواشناسی ناموفق بود.');
   }
 }
 
+/* ---------- انتخاب مکان ---------- */
+const savedLoc = () => { try { return JSON.parse(localStorage.getItem('loc')); } catch { return null; } };
+function setMode() { const l = savedLoc(); $('mode').textContent = l ? '📌 مکان انتخابی: ' + l.name : '📍 بر اساس موقعیت دستگاه'; }
 function locate() {
+  localStorage.removeItem('loc'); setMode();
   $('city').textContent = 'در حال دریافت موقعیت…';
   if (!navigator.geolocation) return showErr('مرورگر از موقعیت‌یابی پشتیبانی نمی‌کند.');
   navigator.geolocation.getCurrentPosition(
     p => load(p.coords.latitude, p.coords.longitude),
     err => {
-      showErr(err.code === 1 ? 'دسترسی به موقعیت مکانی داده نشد. لطفاً در تنظیمات مرورگر اجازه دهید.' : 'دریافت موقعیت ناموفق بود.');
-      const last = localStorage.getItem('last2'); if (last) { DATA = JSON.parse(last); render(); }
+      showErr(err.code === 1 ? 'دسترسی به موقعیت مکانی داده نشد. می‌توانید شهر را جستجو کنید.' : 'دریافت موقعیت ناموفق بود. می‌توانید شهر را جستجو کنید.');
+      const last = localStorage.getItem('last3'); if (last) { DATA = JSON.parse(last); render(); }
     },
     {enableHighAccuracy: false, timeout: 15000, maximumAge: 600000}
   );
 }
+function refresh() { const l = savedLoc(); l ? load(l.lat, l.lon, l.name) : locate(); }
+
+let timer;
+$('q').addEventListener('input', () => {
+  clearTimeout(timer);
+  const q = $('q').value.trim(), ul = $('sug');
+  if (q.length < 2) { ul.innerHTML = ''; return; }
+  timer = setTimeout(async () => {
+    ul.innerHTML = '';
+    const add = (txt, sub, cls) => { const li = document.createElement('li'); li.textContent = txt; if (cls) li.className = cls; if (sub) { const sm = document.createElement('small'); sm.textContent = sub; li.appendChild(sm); } ul.appendChild(li); return li; };
+    try {
+      const r = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=fa&format=json`)).json();
+      if (!r.results || !r.results.length) return void add('نتیجه‌ای یافت نشد', '', 'none');
+      r.results.forEach(p => {
+        const name = p.name + (p.admin1 ? '، ' + p.admin1 : '');
+        add(p.name, [p.admin1, p.country].filter(Boolean).join('، ')).onclick = () => {
+          localStorage.setItem('loc', JSON.stringify({lat: p.latitude, lon: p.longitude, name}));
+          ul.innerHTML = ''; $('q').value = ''; setMode(); load(p.latitude, p.longitude, name);
+        };
+      });
+    } catch { add('جستجو ناموفق بود (اتصال اینترنت را بررسی کنید)', '', 'none'); }
+  }, 350);
+});
+document.addEventListener('click', e => { if (!e.target.closest('.loc')) $('sug').innerHTML = ''; });
+$('gps').onclick = locate;
 
 buildScale();
-$('refresh').onclick = locate;
-document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && Date.now() - new Date(DATA.time) > 15*60*1000) locate(); });
+$('refresh').onclick = refresh;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && Date.now() - new Date(DATA.time) > 15*60*1000) refresh(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-locate();
+setMode(); refresh();
 </script>
 </body>
 </html>
