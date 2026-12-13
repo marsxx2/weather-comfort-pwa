@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1728">
+  <meta name="description" content="هواشناسی موقعیت مکانی و محاسبه آسایش حرارتی با شاخص‌های AT، PMV و PPD">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <title>هوازی | هواشناسی و آسایش حرارتی</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:#101f32;--panel2:#14263c;--line:#263c55;--text:#edf5ff;--muted:#9db0c6;--cyan:#62d7e8;--blue:#4f8cff;--green:#58d6a2;--orange:#ffbd69;--red:#ff7777}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#193858 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif;min-height:100vh}
+    .wrap{max-width:1050px;margin:auto;padding:24px 18px 44px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(145deg,#4ed5e6,#3678ee);display:grid;place-items:center;font-size:25px;box-shadow:0 8px 30px #267bb955}.brand h1{font-size:21px;margin:0}.brand p{margin:5px 0 0;color:var(--muted);font-size:12px}.btn{border:1px solid #3b5977;background:#17314d;color:var(--text);padding:11px 16px;border-radius:12px;font:inherit;cursor:pointer}.btn.primary{background:linear-gradient(110deg,#267fc1,#376fe0);border:0}.btn:disabled{opacity:.5;cursor:wait}
+    .status{font-size:12px;color:var(--muted);margin:0 0 15px;min-height:18px}.hero{display:grid;grid-template-columns:1.4fr .8fr;gap:16px}.card{background:linear-gradient(145deg,#14263b,#0e1b2c);border:1px solid var(--line);border-radius:22px;padding:21px;box-shadow:0 16px 45px #0002}.weather{position:relative;overflow:hidden;min-height:230px}.weather:after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;background:#3b9ed51a;left:-65px;top:-80px}.place{font-size:14px;color:var(--muted)}.main-weather{display:flex;align-items:center;gap:20px;margin-top:16px}.wx-icon{font-size:66px;line-height:1;filter:drop-shadow(0 8px 16px #0005)}.temp{font-size:58px;font-weight:700;letter-spacing:-3px}.condition{color:#c8d8e9;margin-top:3px}.weather-foot{display:flex;gap:20px;flex-wrap:wrap;margin-top:20px;color:var(--muted);font-size:13px}.weather-foot b{color:var(--text);font-weight:600}.side{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{background:#14263b;border:1px solid var(--line);border-radius:18px;padding:17px}.metric .k{font-size:12px;color:var(--muted)}.metric .v{font-size:26px;font-weight:700;margin:12px 0 4px}.metric small{font-size:11px;color:var(--muted)}.section{margin-top:18px}.section-head{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}.section h2{font-size:17px;margin:0}.sub{color:var(--muted);font-size:12px}.indices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.index{padding:19px}.index .name{color:var(--muted);font-size:13px}.index .value{font-size:34px;font-weight:700;margin:13px 0 6px}.index .desc{font-size:12px;color:var(--muted);line-height:1.8}.bar{height:7px;background:#26394e;border-radius:8px;overflow:hidden;margin-top:12px}.bar span{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#58d6a2,#ffbd69,#ff7777)}.settings{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.field label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#d7e4f2;margin-bottom:9px}.field input{width:100%;accent-color:var(--cyan)}.field output{color:var(--cyan);font-variant-numeric:tabular-nums}.field small{display:block;color:var(--muted);font-size:11px;line-height:1.7;margin-top:6px}.note{font-size:11px;color:var(--muted);line-height:1.9;margin:14px 0 0}.footer{text-align:center;color:#71869d;font-size:11px;margin-top:24px}.error{color:#ff9b9b}.loading{opacity:.65}
+    @media(max-width:720px){.wrap{padding:17px 13px 32px}.top{align-items:flex-start}.top .btn{padding:9px 11px;font-size:12px}.hero{grid-template-columns:1fr}.side{grid-template-columns:repeat(2,1fr)}.indices{grid-template-columns:1fr}.settings{grid-template-columns:1fr 1fr}.temp{font-size:50px}.weather{min-height:210px}}
+    @media(max-width:420px){.settings{grid-template-columns:1fr}.brand h1{font-size:18px}.wx-icon{font-size:55px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="logo">☀</div><div><h1>هوازی</h1><p>هواشناسی و پایش آسایش حرارتی</p></div></div>
+    <button class="btn primary" id="refresh">↻ بروزرسانی</button>
+  </header>
+  <p class="status" id="status">برای دریافت آب‌وهوا، موقعیت مکانی را فعال کنید.</p>
+  <section class="hero">
+    <div class="card weather">
+      <div class="place" id="place">موقعیت مکانی شما</div>
+      <div class="main-weather"><div class="wx-icon" id="wxIcon">🌤️</div><div><div class="temp"><span id="temperature">--</span><span style="font-size:25px">°</span></div><div class="condition" id="condition">در انتظار دریافت اطلاعات</div></div></div>
+      <div class="weather-foot"><span>بیشینه/کمینه: <b id="hiLo">-- / --</b></span><span>بروزرسانی: <b id="updated">--</b></span></div>
+    </div>
+    <div class="side">
+      <div class="metric"><div class="k">رطوبت نسبی</div><div class="v"><span id="humidity">--</span><small> %</small></div><small>Relative humidity</small></div>
+      <div class="metric"><div class="k">سرعت باد</div><div class="v"><span id="wind">--</span><small> km/h</small></div><small>در ارتفاع ۱۰ متر</small></div>
+      <div class="metric"><div class="k">دمای احساسی هوا</div><div class="v"><span id="at">--</span><small> °C</small></div><small>فرمول Steadman</small></div>
+      <div class="metric"><div class="k">فشار هوا</div><div class="v"><span id="pressure">--</span><small> hPa</small></div><small>فشار سطح دریا</small></div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="section-head"><h2>شاخص‌های آسایش حرارتی</h2><span class="sub">مدل فنگر / ISO 7730</span></div>
+    <div class="indices">
+      <div class="card index"><div class="name">PMV · رأی متوسط پیش‌بینی‌شده</div><div class="value" id="pmv">--</div><div class="desc" id="pmvDesc">پس از دریافت داده‌ها محاسبه می‌شود.</div><div class="bar"><span id="pmvBar" style="width:50%"></span></div></div>
+      <div class="card index"><div class="name">PPD · درصد نارضایتی پیش‌بینی‌شده</div><div class="value"><span id="ppd">--</span><small style="font-size:17px"> %</small></div><div class="desc" id="ppdDesc">درصد افرادی که احتمالاً احساس عدم آسایش دارند.</div><div class="bar"><span id="ppdBar" style="width:5%"></span></div></div>
+      <div class="card index"><div class="name">دمای احساسی · Steadman</div><div class="value"><span id="atLarge">--</span><small style="font-size:17px"> °C</small></div><div class="desc">برآورد اثر ترکیبی دما، رطوبت و باد بر احساس حرارتی در فضای باز.</div></div>
+    </div>
+  </section>
+  <section class="section card">
+    <div class="section-head"><h2>تنظیم شرایط آسایش</h2><span class="sub">قابل تغییر برای محاسبه PMV</span></div>
+    <div class="settings">
+      <div class="field"><label>دمای تابشی متوسط (MRT) <output id="mrtOut">-- °C</output></label><input id="mrt" type="range" min="-10" max="50" step=".5" value="20"><small>پیش‌فرض برابر دمای هوا؛ در فضای باز تابش خورشید می‌تواند آن را تغییر دهد.</small></div>
+      <div class="field"><label>سرعت هوای محیط <output id="airOut">0.10 m/s</output></label><input id="air" type="range" min=".05" max="2" step=".05" value=".1"><small>سرعت هوا در محدوده حضور فرد، نه لزوماً باد گزارش‌شده هواشناسی.</small></div>
+      <div class="field"><label>فعالیت متابولیک (MET) <output id="metOut">1.2</output></label><input id="met" type="range" min="0.8" max="3" step=".1" value="1.2"><small>۱٫۰ نشستن آرام؛ حدود ۱٫۲ فعالیت سبک.</small></div>
+      <div class="field"><label>پوشش لباس (CLO) <output id="cloOut">0.8</output></label><input id="clo" type="range" min=".3" max="1.5" step=".05" value=".8"><small>۰٫۵ لباس سبک؛ ۱٫۰ پوشش معمولی نسبتاً گرم.</small></div>
+      <div class="field"><label>رطوبت نسبی <output id="rhOut">-- %</output></label><input id="rh" type="range" min="0" max="100" step="1" value="50"><small>به‌صورت خودکار از هواشناسی دریافت می‌شود؛ امکان اصلاح دستی دارد.</small></div>
+      <div class="field"><label>دمای هوا <output id="taOut">-- °C</output></label><input id="ta" type="range" min="-20" max="50" step=".5" value="20"><small>به‌صورت خودکار از هواشناسی دریافت می‌شود؛ امکان اصلاح دستی دارد.</small></div>
+    </div>
+    <p class="note">توجه: PMV/PPD استاندارد فنگر برای محیط‌های نسبتاً پایدار و عمدتاً داخل ساختمان تدوین شده است. در این برنامه برای استفاده همراه داده‌های هواشناسی، MRT برابر دمای هوا و سرعت هوا برابر ۰٫۱ متر بر ثانیه در نظر گرفته شده‌اند؛ این مقادیر را متناسب با محیط واقعی اصلاح کنید. خروجی فضای باز، به‌ویژه در آفتاب مستقیم، صرفاً تخمینی است.</p>
+  </section>
+  <div class="footer">داده‌های هواشناسی: Open-Meteo · موقعیت مکانی فقط با اجازه شما دریافت می‌شود.</div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let weatherData = null;
+const weatherMap = {
+  0:["آسمان صاف","☀️"],1:["عمدتاً صاف","🌤️"],2:["نیمه‌ابری","⛅"],3:["ابری","☁️"],
+  45:["مه‌آلود","🌫️"],48:["مه یخ‌زده","🌫️"],51:["نم‌نم باران","🌦️"],53:["بارش نم‌نم","🌦️"],55:["نم‌نم شدید","🌧️"],
+  56:["باران یخ‌زن سبک","🌧️"],57:["باران یخ‌زن شدید","🌧️"],61:["باران سبک","🌦️"],63:["باران","🌧️"],65:["باران شدید","🌧️"],
+  66:["باران یخ‌زن سبک","🌧️"],67:["باران یخ‌زن شدید","🌧️"],71:["برف سبک","🌨️"],73:["بارش برف","🌨️"],75:["برف شدید","❄️"],77:["دانه‌های برف","❄️"],
+  80:["رگبار باران سبک","🌦️"],81:["رگبار باران","🌧️"],82:["رگبار شدید","⛈️"],85:["رگبار برف سبک","🌨️"],86:["رگبار برف شدید","❄️"],
+  95:["رعدوبرق","⛈️"],96:["رعدوبرق و تگرگ","⛈️"],99:["رعدوبرق و تگرگ شدید","⛈️"]
+};
+function fmt(v,n=1){return Number.isFinite(v)?v.toFixed(n):"--"}
+function setStatus(s,err=false){$("status").textContent=s;$("status").className="status"+(err?" error":"")}
+function apparentTemperature(t,rh,windKmh){
+  const e=(rh/100)*6.105*Math.exp((17.27*t)/(237.7+t));
+  return t + 0.33*e - 0.70*(windKmh/3.6) - 4.00;
+}
+// Fanger PMV calculation based on ISO 7730 / ASHRAE heat-balance formulation.
+function calculatePMV(ta,tr,vel,rh,met,clo){
+  const pa = rh * 10 * Math.exp(16.6536 - 4030.183/(ta+235)); // water vapour partial pressure, Pa
+  const icl = 0.155 * clo, m = met * 58.15, w = 0, mw = m-w;
+  const fcl = icl <= 0.078 ? 1 + 1.29*icl : 1.05 + 0.645*icl;
+  const hcf = 12.1*Math.sqrt(Math.max(vel,0.01));
+  const taa=ta+273, tra=tr+273;
+  const tcla=taa+(35.5-ta)/(3.5*(6.45*icl+0.1));
+  let xn=tcla/100, xf=xn, hc=hcf, tcl=0;
+  for(let i=0;i<150;i++){
+    xf=(xf+xn)/2;
+    const hcn=2.38*Math.pow(Math.abs(100*xf-taa),0.25);
+    hc=Math.max(hcf,hcn);
+    xn=( (mw+3.96*icl*fcl*(Math.pow(tra/100,4)-Math.pow(xf,4))+
+      icl*fcl*hc*taa/100) /
+      (3.96*icl*fcl*Math.pow(xf,3)+icl*fcl*hc) );
+    if(Math.abs(xn-xf)<0.00015) break;
+  }
+  tcl=100*xn-273;
+  const hl1=3.05e-3*(5733-6.99*mw-pa);
+  const hl2=mw>58.15?0.42*(mw-58.15):0;
+  const hl3=1.7e-5*m*(5867-pa);
+  const hl4=0.0014*m*(34-ta);
+  const hl5=3.96e-8*fcl*(Math.pow(tcl+273,4)-Math.pow(tra,4));
+  const hl6=fcl*hc*(tcl-ta);
+  const ts=0.303*Math.exp(-0.036*m)+0.028;
+  const pmv=ts*(mw-hl1-hl2-hl3-hl4-hl5-hl6);
+  const ppd=100-95*Math.exp(-0.03353*Math.pow(pmv,4)-0.2179*Math.pow(pmv,2));
+  return {pmv,ppd};
+}
+function comfortLabel(p){
+  if(p < -2.5)return "سرد";
+  if(p < -1.5)return "خنک";
+  if(p < -.5)return "کمی خنک";
+  if(p <= .5)return "خنثی / آسایش";
+  if(p <= 1.5)return "کمی گرم";
+  if(p <= 2.5)return "گرم";
+  return "داغ";
+}
+function updateCalculations(){
+  const ta=+$("ta").value,rh=+$("rh").value,tr=+$("mrt").value,vel=+$("air").value,met=+$("met").value,clo=+$("clo").value;
+  $("taOut").textContent=fmt(ta)+" °C";$("rhOut").textContent=rh+" %";$("mrtOut").textContent=fmt(tr)+" °C";
+  $("airOut").textContent=fmt(vel,2)+" m/s";$("metOut").textContent=fmt(met);$("cloOut").textContent=fmt(clo,2);
+  const {pmv,ppd}=calculatePMV(ta,tr,vel,rh,met,clo);
+  $("pmv").textContent=fmt(pmv,2);$("ppd").textContent=fmt(ppd,1);
+  $("pmvDesc").textContent=comfortLabel(pmv)+" · بازه آسایش معمول: ‎−۰٫۵ تا ‎+۰٫۵";
+  $("ppdDesc").textContent=ppd<=10?"نارضایتی پیش‌بینی‌شده در محدوده مطلوب استاندارد (حداکثر ۱۰٪).":"درصد قابل توجهی از افراد ممکن است احساس عدم آسایش داشته باشند.";
+  $("pmvBar").style.width=Math.min(100,Math.abs(pmv)/3*100)+"%";$("ppdBar").style.width=Math.min(100,ppd)+"%";
+  if(weatherData){const at=apparentTemperature(ta,rh,weatherData.wind_speed_10m);$("atLarge").textContent=fmt(at,1);}
+}
+["mrt","air","met","clo","rh","ta"].forEach(id=>$(id).addEventListener("input",updateCalculations));
+function renderWeather(d,place){
+  weatherData=d;$("place").textContent=place||"موقعیت مکانی شما";
+  $("temperature").textContent=fmt(d.temperature_2m,1);$("humidity").textContent=fmt(d.relative_humidity_2m,0);
+  $("wind").textContent=fmt(d.wind_speed_10m,1);$("pressure").textContent=fmt(d.pressure_msl,0);
+  const w=weatherMap[d.weather_code]||["وضعیت نامشخص","🌡️"];$("condition").textContent=w[0];$("wxIcon").textContent=w[1];
+  $("hiLo").textContent=fmt(d.temperature_2m_max,0)+"° / "+fmt(d.temperature_2m_min,0)+"°";
+  $("updated").textContent=new Date(d.time).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
+  $("ta").value=d.temperature_2m;$("rh").value=d.relative_humidity_2m;$("mrt").value=d.temperature_2m;
+  $("at").textContent=fmt(apparentTemperature(d.temperature_2m,d.relative_humidity_2m,d.wind_speed_10m),1);
+  updateCalculations();
+}
+async function loadWeather(lat,lon){
+  setStatus("در حال دریافت اطلاعات هواشناسی…");$("refresh").disabled=true;
+  try{
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto`;
+    const res=await fetch(url);if(!res.ok)throw new Error("خطا در دریافت داده از سرویس هواشناسی");
+    const j=await res.json();const d={...j.current,temperature_2m_max:j.daily.temperature_2m_max[0],temperature_2m_min:j.daily.temperature_2m_min[0]};
+    let place=`عرض ${lat.toFixed(2)}°، طول ${lon.toFixed(2)}°`;
+    try{const rev=await fetch(`https://geocoding-api.open-meteo.com/v1/reverse?latitude=${lat}&longitude=${lon}&language=fa&format=json`);const r=await rev.json();if(r.results?.[0]){const x=r.results[0];place=[x.name,x.admin1,x.country].filter(Boolean).join("، ");}}catch{}
+    renderWeather(d,place);setStatus("اطلاعات با موفقیت بروزرسانی شد.");
+  }catch(e){setStatus(e.message+"؛ اتصال اینترنت را بررسی کنید.",true)}
+  finally{$("refresh").disabled=false}
+}
+function locate(){
+  if(!navigator.geolocation){setStatus("مرورگر از موقعیت مکانی پشتیبانی نمی‌کند.",true);return}
+  setStatus("در انتظار اجازه دسترسی به موقعیت مکانی…");
+  navigator.geolocation.getCurrentPosition(p=>loadWeather(p.coords.latitude,p.coords.longitude),e=>{
+    const msgs={1:"اجازه دسترسی به موقعیت مکانی داده نشد.",2:"موقعیت مکانی در دسترس نیست.",3:"مهلت دریافت موقعیت مکانی تمام شد."};
+    setStatus((msgs[e.code]||"خطا در دریافت موقعیت مکانی")+" می‌توانید مجوز مکان را در تنظیمات مرورگر فعال کنید.",true);
+  },{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
+}
+$("refresh").addEventListener("click",locate);
+if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))}
+locate();
+</script>
+</body></html>
